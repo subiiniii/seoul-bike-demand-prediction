@@ -56,7 +56,41 @@ def feature_A_season_demand(model, features):
         df_s = pd.DataFrame([[s_code, hour, t, h, w, r, is_weekend, 0]], columns=features)
         p_s = max(0, int(round(model.predict(df_s)[0])))
         print(f"  - {s_name:12s} ({t:4.1f}°C): 약 {p_s:,}대")
+# [기능 B] 시간대별 수요 비교 (아침, 점심, 저녁 예상 대여량 + 피크타임 분석)
+def feature_B_time_comparison(model, features):
+    print("\n============================================================")
+    print("   [기능 B] 시간대별 수요 비교 (아침/점심/저녁 & 피크타임 분석)")
+    print("============================================================")
+    season = select_season()
+    temp = float(input("낮 기준 기온(°C)을 입력하세요 (예: 20): "))
+    humidity = float(input("습도(%)를 입력하세요 (예: 55): "))
+    rainfall = float(input("강수량(mm)을 입력하세요 (없으면 0): "))
+    is_weekend = int(input("주말 여부 (평일: 0, 주말: 1): "))
 
+    # 주요 시간대 정의 (아침 출근: 8시, 점심: 12시, 저녁 퇴근: 18시)
+    key_times = {'아침(08시)': 8, '점심(12시)': 12, '저녁(18시)': 18}
+    print("\n--- 주요 시간대별 예상 대여량 ---")
+    for label, h in key_times.items():
+        # 시간대별 일교차 반영
+        adj_temp = temp - 4.0 if h == 8 else (temp if h == 12 else temp - 2.0)
+        df_t = pd.DataFrame([[season, h, adj_temp, humidity, 1.8, rainfall, is_weekend, 0]], columns=features)
+        pred_t = max(0, int(round(model.predict(df_t)[0])))
+        print(f"  ▶ {label} (기온 {adj_temp:.1f}°C): 약 {pred_t:,}대")
+
+    # 0시~23시 전체 스캔을 통한 피크타임 분석
+    hourly_results = []
+    for h in range(24):
+        adj_temp = temp + (h - 14) * 0.3 if h <= 14 else temp - (h - 14) * 0.4
+        df_h = pd.DataFrame([[season, h, adj_temp, humidity, 1.8, rainfall, is_weekend, 0]], columns=features)
+        pred_h = max(0, int(round(model.predict(df_h)[0])))
+        hourly_results.append((h, pred_h))
+
+    peak_hour, peak_val = max(hourly_results, key=lambda x: x[1])
+    low_hour, low_val = min(hourly_results, key=lambda x: x[1])
+
+    print("\n--- 하루 전체(0~23시) 피크타임 분석 결과 ---")
+    print(f"  🔥 최고 피크타임: {peak_hour}시 (약 {peak_val:,}대 예상)")
+    print(f"  💤 최저 수요시간: {low_hour}시 (약 {low_val:,}대 예상)")
 
 def main():
     model, features, model_name, r2 = load_trained_model()
