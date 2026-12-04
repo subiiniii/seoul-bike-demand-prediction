@@ -91,6 +91,43 @@ def feature_B_time_comparison(model, features):
     print("\n--- 하루 전체(0~23시) 피크타임 분석 결과 ---")
     print(f"  🔥 최고 피크타임: {peak_hour}시 (약 {peak_val:,}대 예상)")
     print(f"  💤 최저 수요시간: {low_hour}시 (약 {low_val:,}대 예상)")
+# [기능 C] 날씨별 수요 비교 (기온/날씨 변경 시 대여량 변화 예측)
+def feature_C_weather_comparison(model, features):
+    print("\n============================================================")
+    print("   [기능 C] 날씨별 수요 비교 (기온 및 기상 변화에 따른 수요 변화)")
+    print("============================================================")
+    season = select_season()
+    hour = int(input("비교할 기준 시간(0~23시)을 입력하세요 (예: 15): "))
+    is_weekend = int(input("주말 여부 (평일: 0, 주말: 1): "))
+
+    print("\n[조건 1: 기준 날씨 입력]")
+    temp1 = float(input("기준 기온(°C): "))
+    hum1 = float(input("기준 습도(%): "))
+    rain1 = float(input("기준 강수량(mm): "))
+
+    print("\n[조건 2: 변경할 날씨 입력]")
+    temp2 = float(input("변경 기온(°C): "))
+    hum2 = float(input("변경 습도(%): "))
+    rain2 = float(input("변경 강수량(mm): "))
+
+    df1 = pd.DataFrame([[season, hour, temp1, hum1, 1.8, rain1, is_weekend, 0]], columns=features)
+    df2 = pd.DataFrame([[season, hour, temp2, hum2, 1.8, rain2, is_weekend, 0]], columns=features)
+
+    pred1 = max(0, int(round(model.predict(df1)[0])))
+    pred2 = max(0, int(round(model.predict(df2)[0])))
+    diff = pred2 - pred1
+    pct = (diff / pred1 * 100) if pred1 > 0 else 0.0
+
+    print("\n--- 날씨 변화에 따른 대여량 비교 결과 ---")
+    print(f"  • 기존 날씨 ({temp1}°C, 습도 {hum1}%, 강수 {rain1}mm): 약 {pred1:,}대")
+    print(f"  • 변경 날씨 ({temp2}°C, 습도 {hum2}%, 강수 {rain2}mm): 약 {pred2:,}대")
+    
+    if diff > 0:
+        print(f"  >> 변화 분석: 날씨가 바뀌면 대여량이 약 [{diff:,}대 증가 (+{pct:.1f}%)] 합니다.")
+    elif diff < 0:
+        print(f"  >> 변화 분석: 날씨가 바뀌면 대여량이 약 [{abs(diff):,}대 감소 ({pct:.1f}%)] 합니다.")
+    else:
+        print("  >> 변화 분석: 대여량에 큰 변화가 없습니다.")
 
 def main():
     model, features, model_name, r2 = load_trained_model()
